@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Code Debug AI</title>
+
+<style>
+body{
+margin:0;
+font-family:"Segoe UI", Arial;
+background:#343541;
+color:#ececf1;
+display:flex;
+height:100vh;
+overflow:hidden;
+}
+
+/* LOGIN SCREEN */
+#loginScreen{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:#202123;
+display:flex;
+justify-content:center;
+align-items:center;
+z-index:999;
+}
+
+.login-box{
+background:#2a2b32;
+padding:30px;
+border-radius:10px;
+width:300px;
+text-align:center;
+}
+
+.login-box input{
+width:100%;
+padding:10px;
+margin:10px 0;
+border:none;
+border-radius:6px;
+background:#40414f;
+color:white;
+}
+
+.login-box button{
+width:100%;
+padding:10px;
+background:#10a37f;
+border:none;
+border-radius:6px;
+cursor:pointer;
+color:white;
+}
+
+/* SIDEBAR */
+.sidebar{
+width:260px;
+background:#202123;
+padding:15px;
+display:flex;
+flex-direction:column;
+}
+
+.logo{
+display:flex;
+align-items:center;
+gap:10px;
+font-size:18px;
+font-weight:600;
+margin-bottom:20px;
+}
+
+.new-btn{
+background:#10a37f;
+border:none;
+padding:12px;
+border-radius:10px;
+color:white;
+cursor:pointer;
+margin-bottom:10px;
+}
+
+/* 🔥 ONLY CHANGE HERE */
+.logout-btn{
+background:#ff4d4d;
+border:none;
+padding:10px;
+border-radius:8px;
+color:white;
+cursor:pointer;
+margin-top:auto;
+}
+
+/* HISTORY */
+.history{
+flex:1;
+overflow:auto;
+font-size:14px;
+}
+
+.history div{
+padding:10px;
+border-radius:8px;
+cursor:pointer;
+color:#c5c5d2;
+border-bottom:1px solid #2a2b32;
+}
+
+.history div:hover{
+background:#2a2b32;
+}
+
+/* MAIN */
+.main{
+flex:1;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+}
+
+.center-box{
+text-align:center;
+}
+
+.input-box{
+margin-top:20px;
+display:flex;
+background:#40414f;
+padding:14px;
+border-radius:30px;
+width:650px;
+}
+
+textarea{
+flex:1;
+background:transparent;
+border:none;
+color:white;
+outline:none;
+resize:none;
+}
+
+.send{
+background:#10a37f;
+border:none;
+padding:10px 15px;
+border-radius:20px;
+cursor:pointer;
+}
+
+.actions{
+margin-top:10px;
+display:flex;
+gap:10px;
+justify-content:center;
+}
+
+.actions button{
+background:#2a2b32;
+border:none;
+padding:8px 15px;
+border-radius:20px;
+cursor:pointer;
+color:#d1d1d1;
+}
+
+.actions button:hover{
+background:#10a37f;
+color:white;
+}
+
+/* CHAT */
+.chat{
+width:85%;
+max-width:900px;
+overflow-y:auto;
+}
+
+.msg{
+padding:15px;
+margin:10px 0;
+border-radius:10px;
+white-space:pre-wrap;
+}
+
+.user{background:#10a37f;}
+.ai{background:#444654}
+
+.code-box{
+background:#1e1e1e;
+padding:12px;
+border-radius:10px;
+margin-top:10px;
+font-family:monospace;
+overflow:auto;
+border:1px solid #333;
+}
+
+.section-title{
+margin-top:10px;
+font-weight:bold;
+color:#10a37f;
+}
+
+.copy-bar{
+margin-top:10px;
+display:flex;
+gap:10px;
+}
+
+.copy-bar button{
+background:#10a37f;
+border:none;
+padding:6px 12px;
+border-radius:8px;
+cursor:pointer;
+color:white;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+<div class="login-box">
+<h3>Login</h3>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+</div>
+
+<div class="sidebar">
+<div class="logo">💻 Code Debug AI</div>
+
+<button class="new-btn" onclick="newChat()">+ New Chat</button>
+
+<div id="history" class="history"></div>
+
+<!-- 🔥 MOVED TO BOTTOM -->
+<button class="logout-btn" onclick="logout()">Logout</button>
+
+</div>
+
+<div class="main">
+<div id="landing" class="center-box">
+<h1>Ready when you are.</h1>
+
+<div class="input-box">
+<textarea id="input" placeholder="Paste your code..."></textarea>
+<button class="send" onclick="send()">➤</button>
+</div>
+
+<div class="actions">
+<button>Fix Code</button>
+<button>Explain</button>
+<button>Find Errors</button>
+</div>
+</div>
+
+<div id="chat" class="chat"></div>
+</div>
+
+<script>
+
+async function login(){
+const res = await fetch("/login",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+username:document.getElementById("username").value,
+password:document.getElementById("password").value
+})
+});
+
+const data = await res.json();
+
+if(data.status=="success"){
+document.getElementById("loginScreen").style.display="none";
+}else{
+alert("Wrong login");
+}
+}
+
+async function logout(){
+await fetch("/logout");
+location.reload();
+}
+
+function parseSections(text){
+let errors="", code="", exp="";
+try{
+errors = text.split("🔍 Errors:")[1]?.split("🛠")[0] || "";
+code = text.split("🛠 Fixed Code:")[1]?.split("💡")[0] || "";
+exp = text.split("💡 Explanation:")[1] || "";
+}catch(e){}
+return {
+errors: errors.trim(),
+code: code.trim(),
+exp: exp.trim()
+};
+}
+
+function copy(text){
+if(!text){
+alert("Nothing to copy");
+return;
+}
+navigator.clipboard.writeText(text.trim());
+}
+
+async function send(){
+let val=document.getElementById("input").value;
+if(!val) return;
+
+document.getElementById("landing").style.display="none";
+
+addMsg(val,"user");
+
+const res=await fetch("/ask",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({question:val})
+});
+
+const data=await res.json();
+
+let parsed=parseSections(data.answer);
+let id=Date.now();
+
+let ai=document.createElement("div");
+ai.className="msg ai";
+
+ai.innerHTML=`
+<div class="section-title">🔍 Errors</div>
+<div id="e_${id}">${parsed.errors}</div>
+
+<div class="section-title">🛠 Fixed Code</div>
+<div class="code-box" id="c_${id}">${parsed.code}</div>
+
+<div class="section-title">💡 Explanation</div>
+<div id="x_${id}">${parsed.exp}</div>
+
+<div class="copy-bar">
+<button onclick="copy(document.getElementById('e_${id}').innerText)">Copy Errors</button>
+<button onclick="copy(document.getElementById('c_${id}').innerText)">Copy Code</button>
+<button onclick="copy(document.getElementById('x_${id}').innerText)">Copy Explanation</button>
+</div>
+`;
+
+document.getElementById("chat").appendChild(ai);
+loadHistory();
+}
+
+function addMsg(text,type){
+let d=document.createElement("div");
+d.className="msg "+type;
+d.innerText=text;
+document.getElementById("chat").appendChild(d);
+}
+
+function newChat(){
+document.getElementById("chat").innerHTML="";
+document.getElementById("landing").style.display="block";
+}
+
+async function loadHistory(){
+const res=await fetch("/history");
+const data=await res.json();
+
+let h=document.getElementById("history");
+h.innerHTML="";
+
+data.forEach((x,i)=>{
+let d=document.createElement("div");
+d.innerText=(i+1)+". "+x.q.substring(0,35);
+h.appendChild(d);
+});
+}
+
+loadHistory();
+
+</script>
+
+</body>
+</html>
